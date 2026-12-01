@@ -1,0 +1,162 @@
+{
+  "name": "Reporte semanal de clientes (RFM).",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c9f01ed8-ee91-45ac-bd5e-77404c9017fc",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const segmentos = [\n  { segmento: \"Campeones\", clientes: 1473, ingreso: 12251341.29 },\n  { segmento: \"Leales\", clientes: 1229, ingreso: 2589734.75 },\n  { segmento: \"En riesgo\", clientes: 825, ingreso: 1634975.76 },\n  { segmento: \"Dormidos\", clientes: 1526, ingreso: 668139.90 },\n  { segmento: \"Nuevos o prometedores\", clientes: 441, ingreso: 394209.85 },\n  { segmento: \"Necesitan atención\", clientes: 384, ingreso: 205027.62 },\n];\n\nconst totalClientes = segmentos.reduce((a, s) => a + s.clientes, 0);\nconst totalIngreso = segmentos.reduce((a, s) => a + s.ingreso, 0);\n\nconst filas = segmentos.map(s => ({\n  segmento: s.segmento,\n  clientes: s.clientes,\n  ingreso: Math.round(s.ingreso),\n  pct_clientes: +(100 * s.clientes / totalClientes).toFixed(1),\n  pct_ingreso: +(100 * s.ingreso / totalIngreso).toFixed(1),\n}));\n\nconst tabla = filas\n  .map(f => `${f.segmento}: ${f.pct_clientes}% de los clientes, ${f.pct_ingreso}% del ingreso`)\n  .join(\"\\n\");\n\nreturn [{ json: {\n  fecha: new Date().toISOString().slice(0, 10),\n  total_clientes: totalClientes,\n  total_ingreso: Math.round(totalIngreso),\n  filas,\n  tabla,\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1f696ee2-b565-4c9d-800b-27b0001f13d0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres analista de datos. Escribe en español, en máximo 120 palabras, un resumen semanal para el equipo de marketing con los hallazgos más importantes y 2 acciones recomendadas. Usa solo estos datos, no inventes cifras ni causas  No hables de tendencias, estabilidad ni cambios en el tiempo: solo tienes una foto de un momento.\n\nFecha: {{ $json.fecha }}\nTotal de clientes: {{ $json.total_clientes }}\nIngreso total (libras): {{ $json.total_ingreso }}\n{{ $json.tabla }}",
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        384,
+        304
+      ],
+      "id": "98ca40bd-8e29-4d6e-89d9-651d80cf6c0c",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        320,
+        512
+      ],
+      "id": "c4d49c2d-9964-4753-bc66-655761729e39",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "alelopez9411@gmail.com",
+        "subject": "Reporte semanal de clientes (RFM)",
+        "message": "={{ $json.text.replace(/\\*\\*/g, '').replace(/\\\\n|\\n/g, '<br>') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        304
+      ],
+      "id": "8b29658a-e807-47bc-a0dd-85def1fe96db",
+      "name": "Send a message",
+      "webhookId": "d37476ee-08a2-4ac1-a8e8-8022ef3fb519",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "7XOdweco3DRqLOKZ",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "56cb20d7-86fd-4df4-88fa-94a7c3f9093a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ee012b45096e385900fd3c96ecff1348f6e9d23dc3d590f88b3487f5d75beff6"
+  },
+  "nodeGroups": [],
+  "id": "3K2egGJQOOMGP62t",
+  "tags": []
+}
